@@ -1,0 +1,109 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Image       string `json:"image"`
+	Dockerfile  string `json:"dockerfile"`
+	Context     string `json:"context"`
+	Healthcheck string `json:"healthcheck"`
+	Timeout     int    `json:"timeout_seconds"`
+}
+
+func main() {
+	configPath := flag.String("config", "godeploy.json", "configuration file")
+	flag.Parse()
+
+	if flag.NArg() != 1 {
+		usage()
+		os.Exit(2)
+	}
+
+	config, err := loadConfig(*configPath)
+	if err != nil {
+		fatal(err)
+	}
+
+	switch flag.Arg(0) {
+	case "validate":
+		validate(config)
+	case "build":
+		validate(config)
+		run("docker", "build", "-f", config.Dockerfile, "-t", config.Image, config.Context)
+	case "health":
+		health(config)
+	default:
+		usage()
+		os.Exit(2)
+	}
+}
+
+func loadConfig(path string) (Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, fmt.Errorf("read config: %w", err)
+	}
+	config := Config{Dockerfile: "Dockerfile", Context: ".", Timeout: 10}
+	if err := json.Unmarshal(data, &config); err != nil {
+		return Config{}, fmt.Errorf("parse config: %w", err)
+	}
+	return config, nil
+}
+
+func validate(config Config) {
+	if strings.TrimSpace(config.Image) == "" {
+		fatal(errors.New("image is required"))
+	}
+	if _, err := os.Stat(config.Dockerfile); err != nil {
+		fatal(fmt.Errorf("dockerfile: %w", err))
+	}
+	if _, err := exec.LookPath("docker"); err != nil {
+		fatal(errors.New("docker is not installed or is not on PATH"))
+	}
+	fmt.Println("configuration is valid")
+}
+
+func health(config Config) {
+	if config.Healthcheck == "" {
+		fatal(errors.New("healthcheck is required"))
+	}
+	timeout := time.Duration(config.Timeout) * time.Second
+	client := http.Client{Timeout: timeout}
+	response, err := client.Get(config.Healthcheck)
+	if err != nil {
+		fatal(fmt.Errorf("health check failed: %w", err))
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 400 {
+		fatal(fmt.Errorf("health check returned %s", response.Status))
+	}
+	fmt.Printf("health check passed: %s\n", response.Status)
+}
+
+func run(name string, args ...string) {
+	command := exec.Command(name, args...)
+	command.Stdout = os.Stdout
+	command.Stderr = os.Stderr
+	if err := command.Run(); err != nil {
+		fatal(err)
+	}
+}
+
+func usage() {
+	fmt.Println("usage: godeploy [--config path] validate|build|health")
+}
+
+func fatal(err error) {
+	fmt.Fprintln(os.Stderr, "godeploy:", err)
+	os.Exit(1)
+}

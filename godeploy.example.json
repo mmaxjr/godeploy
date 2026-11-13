@@ -1,0 +1,7 @@
+{
+  "image": "example/app:latest",
+  "dockerfile": "Dockerfile",
+  "context": ".",
+  "healthcheck": "http://localhost:8080/health",
+  "timeout_seconds": 10
+}
