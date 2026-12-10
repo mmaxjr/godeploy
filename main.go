@@ -22,6 +22,7 @@ type Config struct {
 
 func main() {
 	configPath := flag.String("config", "godeploy.json", "configuration file")
+	dryRun := flag.Bool("dry-run", false, "show commands without running Docker")
 	flag.Parse()
 
 	if flag.NArg() != 1 {
@@ -36,10 +37,15 @@ func main() {
 
 	switch flag.Arg(0) {
 	case "validate":
-		validate(config)
+		validate(config, true)
 	case "build":
-		validate(config)
-		run("docker", "build", "-f", config.Dockerfile, "-t", config.Image, config.Context)
+		validate(config, !*dryRun)
+		args := buildArgs(config)
+		if *dryRun {
+			fmt.Printf("dry run: docker %s\n", strings.Join(args, " "))
+			return
+		}
+		run("docker", args...)
 	case "health":
 		health(config)
 	default:
@@ -60,15 +66,17 @@ func loadConfig(path string) (Config, error) {
 	return config, nil
 }
 
-func validate(config Config) {
+func validate(config Config, checkDocker bool) {
 	if strings.TrimSpace(config.Image) == "" {
 		fatal(errors.New("image is required"))
 	}
 	if _, err := os.Stat(config.Dockerfile); err != nil {
 		fatal(fmt.Errorf("dockerfile: %w", err))
 	}
-	if _, err := exec.LookPath("docker"); err != nil {
-		fatal(errors.New("docker is not installed or is not on PATH"))
+	if checkDocker {
+		if _, err := exec.LookPath("docker"); err != nil {
+			fatal(errors.New("docker is not installed or is not on PATH"))
+		}
 	}
 	fmt.Println("configuration is valid")
 }
@@ -90,6 +98,10 @@ func health(config Config) {
 	fmt.Printf("health check passed: %s\n", response.Status)
 }
 
+func buildArgs(config Config) []string {
+	return []string{"build", "-f", config.Dockerfile, "-t", config.Image, config.Context}
+}
+
 func run(name string, args ...string) {
 	command := exec.Command(name, args...)
 	command.Stdout = os.Stdout
@@ -100,7 +112,7 @@ func run(name string, args ...string) {
 }
 
 func usage() {
-	fmt.Println("usage: godeploy [--config path] validate|build|health")
+	fmt.Println("usage: godeploy [--config path] [--dry-run] validate|build|health")
 }
 
 func fatal(err error) {
