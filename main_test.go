@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -38,4 +39,33 @@ func TestLoadConfigAppliesBuildDefaults(t *testing.T) {
 	if got.Dockerfile != "Dockerfile" || got.Context != "." || got.Timeout != 10 {
 		t.Fatalf("got defaults %#v", got)
 	}
+}
+
+func TestLoadConfigReportsMissingFile(t *testing.T) {
+	_, err := loadConfig(filepath.Join(t.TempDir(), "missing.json"))
+	if err == nil {
+		t.Fatal("expected missing config error")
+	}
+	if !containsError(err.Error(), "read config") {
+		t.Fatalf("got %q", err)
+	}
+}
+
+func TestLoadConfigReportsInvalidJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "godeploy.json")
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := loadConfig(path)
+	if err == nil {
+		t.Fatal("expected parse error")
+	}
+	if !containsError(err.Error(), "parse config") {
+		t.Fatalf("got %q", err)
+	}
+}
+
+func containsError(message, want string) bool {
+	return strings.Contains(message, want)
 }
