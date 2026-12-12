@@ -78,7 +78,7 @@ func TestCheckHealthAcceptsSuccessfulResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := checkHealth(Config{Healthcheck: server.URL, Timeout: 1}); err != nil {
+	if _, err := checkHealth(Config{Healthcheck: server.URL, Timeout: 1}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -89,7 +89,7 @@ func TestCheckHealthRejectsServerError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := checkHealth(Config{Healthcheck: server.URL, Timeout: 1}); err == nil {
+	if _, err := checkHealth(Config{Healthcheck: server.URL, Timeout: 1}); err == nil {
 		t.Fatal("expected health check error")
 	}
 }
