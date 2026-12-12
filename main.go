@@ -85,17 +85,25 @@ func health(config Config) {
 	if config.Healthcheck == "" {
 		fatal(errors.New("healthcheck is required"))
 	}
+	status, err := checkHealth(config)
+	if err != nil {
+		fatal(err)
+	}
+	fmt.Printf("health check passed: %s\n", status)
+}
+
+func checkHealth(config Config) (string, error) {
 	timeout := time.Duration(config.Timeout) * time.Second
 	client := http.Client{Timeout: timeout}
 	response, err := client.Get(config.Healthcheck)
 	if err != nil {
-		fatal(fmt.Errorf("health check failed: %w", err))
+		return "", fmt.Errorf("health check failed: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 400 {
-		fatal(fmt.Errorf("health check returned %s", response.Status))
+		return "", fmt.Errorf("health check returned %s", response.Status)
 	}
-	fmt.Printf("health check passed: %s\n", response.Status)
+	return response.Status, nil
 }
 
 func buildArgs(config Config) []string {

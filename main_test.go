@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,4 +70,26 @@ func TestLoadConfigReportsInvalidJSON(t *testing.T) {
 
 func containsError(message, want string) bool {
 	return strings.Contains(message, want)
+}
+
+func TestCheckHealthAcceptsSuccessfulResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	if err := checkHealth(Config{Healthcheck: server.URL, Timeout: 1}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestCheckHealthRejectsServerError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	if err := checkHealth(Config{Healthcheck: server.URL, Timeout: 1}); err == nil {
+		t.Fatal("expected health check error")
+	}
 }
