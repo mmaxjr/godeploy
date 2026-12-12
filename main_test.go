@@ -93,3 +93,9 @@ func TestCheckHealthRejectsServerError(t *testing.T) {
 		t.Fatal("expected health check error")
 	}
 }
+
+func TestCheckHealthRejectsInvalidURL(t *testing.T) {
+	if _, err := checkHealth(Config{Healthcheck: "http://[::1", Timeout: 1}); err == nil {
+		t.Fatal("expected invalid URL error")
+	}
+}
