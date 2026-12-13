@@ -48,8 +48,8 @@ func main() {
 		}
 		run("docker", args...)
 	case "rollback":
-		if strings.TrimSpace(config.PreviousImage) == "" {
-			fatal(errors.New("previous_image is required for rollback"))
+		if err := validateRollback(config); err != nil {
+			fatal(err)
 		}
 		args := rollbackArgs(config)
 		if *dryRun {
@@ -123,6 +123,19 @@ func buildArgs(config Config) []string {
 
 func rollbackArgs(config Config) []string {
 	return []string{"tag", config.PreviousImage, config.Image}
+}
+
+func validateRollback(config Config) error {
+	if strings.TrimSpace(config.PreviousImage) == "" {
+		return errors.New("previous_image is required for rollback")
+	}
+	if strings.TrimSpace(config.Image) == "" {
+		return errors.New("image is required for rollback")
+	}
+	if strings.TrimSpace(config.PreviousImage) == strings.TrimSpace(config.Image) {
+		return errors.New("previous_image must differ from image")
+	}
+	return nil
 }
 
 func run(name string, args ...string) {

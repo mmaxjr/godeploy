@@ -37,6 +37,13 @@ func TestRollbackArgsUsePreviousImageAsSource(t *testing.T) {
 	}
 }
 
+func TestRollbackRejectsSameImage(t *testing.T) {
+	err := validateRollback(Config{Image: "example/app:latest", PreviousImage: "example/app:latest"})
+	if err == nil {
+		t.Fatal("expected rollback validation error")
+	}
+}
+
 func TestLoadConfigAppliesBuildDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "godeploy.json")
 	if err := os.WriteFile(path, []byte(`{"image":"example/app:latest"}`), 0o600); err != nil {
