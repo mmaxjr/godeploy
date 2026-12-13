@@ -28,6 +28,15 @@ func TestBuildArgsUsesConfiguredDockerfileAndContext(t *testing.T) {
 	}
 }
 
+func TestRollbackArgsUsePreviousImageAsSource(t *testing.T) {
+	config := Config{Image: "example/app:latest", PreviousImage: "example/app:stable"}
+	want := []string{"tag", "example/app:stable", "example/app:latest"}
+	got := rollbackArgs(config)
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 func TestLoadConfigAppliesBuildDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "godeploy.json")
 	if err := os.WriteFile(path, []byte(`{"image":"example/app:latest"}`), 0o600); err != nil {

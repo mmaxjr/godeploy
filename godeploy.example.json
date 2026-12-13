@@ -1,5 +1,6 @@
 {
   "image": "example/app:latest",
+  "previous_image": "example/app:stable",
   "dockerfile": "Dockerfile",
   "context": ".",
   "healthcheck": "http://localhost:8080/health",

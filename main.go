@@ -13,11 +13,12 @@ import (
 )
 
 type Config struct {
-	Image       string `json:"image"`
-	Dockerfile  string `json:"dockerfile"`
-	Context     string `json:"context"`
-	Healthcheck string `json:"healthcheck"`
-	Timeout     int    `json:"timeout_seconds"`
+	Image         string `json:"image"`
+	PreviousImage string `json:"previous_image"`
+	Dockerfile    string `json:"dockerfile"`
+	Context       string `json:"context"`
+	Healthcheck   string `json:"healthcheck"`
+	Timeout       int    `json:"timeout_seconds"`
 }
 
 func main() {
@@ -41,6 +42,16 @@ func main() {
 	case "build":
 		validate(config, !*dryRun)
 		args := buildArgs(config)
+		if *dryRun {
+			fmt.Printf("dry run: docker %s\n", strings.Join(args, " "))
+			return
+		}
+		run("docker", args...)
+	case "rollback":
+		if strings.TrimSpace(config.PreviousImage) == "" {
+			fatal(errors.New("previous_image is required for rollback"))
+		}
+		args := rollbackArgs(config)
 		if *dryRun {
 			fmt.Printf("dry run: docker %s\n", strings.Join(args, " "))
 			return
@@ -110,6 +121,10 @@ func buildArgs(config Config) []string {
 	return []string{"build", "-f", config.Dockerfile, "-t", config.Image, config.Context}
 }
 
+func rollbackArgs(config Config) []string {
+	return []string{"tag", config.PreviousImage, config.Image}
+}
+
 func run(name string, args ...string) {
 	command := exec.Command(name, args...)
 	command.Stdout = os.Stdout
@@ -120,7 +135,7 @@ func run(name string, args ...string) {
 }
 
 func usage() {
-	fmt.Println("usage: godeploy [--config path] [--dry-run] validate|build|health")
+	fmt.Println("usage: godeploy [--config path] [--dry-run] validate|build|rollback|health")
 }
 
 func fatal(err error) {
